@@ -35,18 +35,11 @@ for your own, everything is here, and the steps are at the bottom.
 
 ```mermaid
 flowchart TD
-    EX["ChatGPT and Claude<br/>export zips"]
-    subgraph mac["Stays on my Mac"]
-        LIB[("Library<br/>every chat and file")]
-        IDX[("Search index<br/>embeddings + keywords")]
-        LOOP{{"Intelligence loop<br/>search, read, answer"}}
-        SK["Skills<br/>change when I approve"]
-        UI["Web app and<br/>MCP server"]
-    end
-    CL["Claude API<br/>estimate and cap"]
-    EX --> LIB --> IDX --> LOOP --> UI
-    LOOP <--> SK
-    LOOP <--> CL
+    EX["ChatGPT and Claude exports"] --> LIB[("Library and search index, on my Mac")]
+    LIB --> LOOP{{"Intelligence loop"}}
+    LOOP --> UI["Web app and MCP"]
+    LOOP <--> SK["Skills I approve"]
+    LOOP <--> CL["Claude API, capped"]
 ```
 
 The library keeps what can't be rebuilt. Everything derived from it (chunks, indexes, vectors) sits in a second file
