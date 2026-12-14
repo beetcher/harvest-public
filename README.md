@@ -34,40 +34,19 @@ for your own, everything is here, and the steps are at the bottom.
 ## How it fits together
 
 ```mermaid
-flowchart LR
-    subgraph sites["ChatGPT and Claude"]
-        EX["Export zips<br/>emailed on request"]
-    end
-
+flowchart TD
+    EX["ChatGPT and Claude<br/>export zips"]
     subgraph mac["Stays on my Mac"]
-        RAW["Raw zips and files<br/>never changed"]
-        LIB[("harvest.db<br/>sessions, messages,<br/>artifacts, summaries")]
-        DER[("harvest-derived.db<br/>chunks, keyword index,<br/>vectors: rebuildable")]
-        EMB["Local embedding model<br/>bge-base"]
-        READ["Read layer<br/>search, bundles, artifacts"]
-        MCP["MCP server<br/>16 tools"]
-        WEB["Web app<br/>login required off this Mac"]
-        SPEND[("Spend store<br/>estimates, caps, real cost")]
+        LIB[("Library<br/>every chat and file")]
+        IDX[("Search index<br/>embeddings + keywords")]
+        LOOP{{"Intelligence loop<br/>search, read, answer"}}
+        SK["Skills<br/>change when I approve"]
+        UI["Web app and<br/>MCP server"]
     end
-
-    subgraph phone["My phone, on home Wi-Fi"]
-        PH["Browser"]
-    end
-
-    subgraph api["Model calls, only on approval"]
-        CL["Claude API<br/>answers, summaries, research"]
-    end
-
-    EX --> RAW --> LIB
-    LIB -- "recipe" --> DER
-    EMB --> DER
-    LIB --> READ
-    DER --> READ
-    READ --> MCP
-    READ --> WEB
-    WEB <--> PH
-    WEB -- "matched messages only" --> CL
-    CL --> SPEND
+    CL["Claude API<br/>estimate and cap"]
+    EX --> LIB --> IDX --> LOOP --> UI
+    LOOP <--> SK
+    LOOP <--> CL
 ```
 
 The library keeps what can't be rebuilt. Everything derived from it (chunks, indexes, vectors) sits in a second file
