@@ -129,13 +129,32 @@ def test_home_screen_icon_manifest_and_tags_are_there():
     static = Path(login.__file__).parent / "static"
     manifest = json.loads((static / "manifest.json").read_text())
     assert manifest["name"] == "Harvest" and manifest["display"] == "standalone" and manifest["start_url"] == "/"
-    icon = (static / "apple-touch-icon.png").read_bytes()
-    assert icon.startswith(b"\x89PNG") and icon[16:24] == (180).to_bytes(4, "big") * 2
-    app_html = (static.parent / "templates" / "app.html").read_text()
-    for page in (login.PAGE, app_html):
-        for tag in ('rel="apple-touch-icon"', 'rel="manifest"', 'name="apple-mobile-web-app-capable"',
-                    'name="apple-mobile-web-app-title" content="Harvest"'):
-            assert tag in page, tag
+    assert manifest["theme_color"] == "#143d1f"
+    assert {i["sizes"] for i in manifest["icons"]} == {"192x192", "512x512"}
+
+    def png_size(name):
+        b = (static / name).read_bytes()
+        assert b.startswith(b"\x89PNG"), name
+        return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+    for icon in manifest["icons"]:
+        n = int(icon["sizes"].split("x")[0])
+        assert png_size(icon["src"].removeprefix("/static/")) == (n, n)
+    for name, n in (("apple-touch-icon.png", 180), ("harvest-favicon-32.png", 32), ("harvest-favicon-16.png", 16)):
+        assert png_size(name) == (n, n)
+    assert (static / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+    # Build A: the real Harvest icons, not the placeholder; same bytes as docs/brand
+    brand = static.parent.parent / "docs" / "brand"
+    assert (static / "apple-touch-icon.png").read_bytes() == (brand / "apple-touch-icon-180.png").read_bytes()
+    assert (static / "favicon.ico").read_bytes() == (brand / "favicon.ico").read_bytes()
+    for tag in ('rel="icon" href="/static/favicon.ico"', 'sizes="32x32" href="/static/harvest-favicon-32.png"',
+                'sizes="16x16" href="/static/harvest-favicon-16.png"', 'rel="apple-touch-icon"', 'rel="manifest"',
+                'name="theme-color" content="#143d1f"', 'name="apple-mobile-web-app-capable"',
+                'name="apple-mobile-web-app-title" content="Harvest"', 'name="apple-mobile-web-app-status-bar-style"'):
+        assert tag in login.PAGE, tag
+        assert tag in login.ICON_TAGS, tag
+    templates = static.parent / "templates"
+    for page in ("app.html", "source.html"):
+        assert '{% include "_icons.html" %}' in (templates / page).read_text(), page
 
 
 @needs_flask
@@ -144,6 +163,23 @@ def test_home_screen_files_open_without_a_login():
     from frontend.webapp import create_app
     from harness.agent import Harness
     c = create_app(Harness(client=DemoClient(delay=0)), password=PW, sleep=lambda _s: None).test_client()
-    assert c.get("/static/apple-touch-icon.png").status_code == 200
-    assert c.get("/static/manifest.json").status_code == 200
-    assert 'rel="apple-touch-icon"' in c.get("/login").get_data(as_text=True)
+    for path in ("/static/apple-touch-icon.png", "/static/manifest.json", "/static/favicon.ico",
+                 "/static/harvest-favicon-16.png", "/static/harvest-favicon-32.png",
+                 "/static/harvest-favicon-192.png", "/static/harvest-favicon-512.png", "/favicon.ico"):
+        assert c.get(path).status_code == 200, path
+    assert c.get("/favicon.ico").data == c.get("/static/favicon.ico").data
+    page = c.get("/login").get_data(as_text=True)
+    assert 'rel="apple-touch-icon"' in page and 'rel="icon"' in page and 'name="theme-color"' in page
+    assert c.get("/").status_code == 302                  # the app itself still needs the login
+
+
+@needs_flask
+def test_app_page_carries_the_icon_tags():
+    from frontend.demo_model import DemoClient
+    from frontend.webapp import create_app
+    from harness.agent import Harness
+    c = create_app(Harness(client=DemoClient(delay=0)), demo=True).test_client()
+    page = c.get("/").get_data(as_text=True)
+    for tag in ('rel="icon" href="/static/favicon.ico"', 'rel="apple-touch-icon"', 'rel="manifest"',
+                'name="theme-color" content="#143d1f"', 'name="apple-mobile-web-app-status-bar-style"'):
+        assert tag in page, tag

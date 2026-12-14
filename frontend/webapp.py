@@ -399,6 +399,11 @@ def create_app(harness=None, demo: bool = False, runs_dir=None, static_site: boo
         finally:
             con.close()
 
+    @app.get("/favicon.ico")
+    def favicon():
+        """Browsers ask for /favicon.ico on their own, before any login; it is the same file as /static/favicon.ico."""
+        return app.send_static_file("favicon.ico")
+
     @app.get("/")
     def index():
         return render_template("app.html", demo=demo, static_site=static_site, lan=lan, login=bool(password),

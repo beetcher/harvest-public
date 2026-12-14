@@ -15,6 +15,8 @@ Order 038 (phone access through a tunnel):
   in X-Forwarded-Proto. Over plain http (home Wi-Fi) it is not, so the browser still keeps it.
 - The login page carries the Home Screen icon and manifest too (static files, open without a login), so Safari's
   Add to Home Screen gives a "Harvest" icon even when the phone is not logged in yet.
+- Build A (Dec 14): the icon tags come from templates/_icons.html, shared with the app pages; /favicon.ico is open
+  without a login too, since browsers ask for it before anyone signs in.
 
 Order 025: a Show/Hide button beside the box switches the typed text between hidden and shown, in the browser only.
 It starts hidden, is type="button" so it never submits, and its label says what it will do for screen readers.
@@ -26,19 +28,19 @@ import hmac
 import os
 import threading
 import time
+from pathlib import Path
 
 ENV = "HARVEST_WEB_PASSWORD"
 DELAY_S = 1.0        # wait after one wrong try; n wrong tries in a row wait n times this
 MAX_DELAY_S = 10.0
-OPEN_ENDPOINTS = {"login", "static"}
+OPEN_ENDPOINTS = {"login", "static", "favicon"}
+# Browser tab and Home Screen icons and the manifest (order 041): the same tags as the app pages, from one file
+ICON_TAGS = (Path(__file__).parent / "templates" / "_icons.html").read_text(encoding="utf-8")
 SESSION_KEY = "harvest_login"
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Harvest: log in</title>
-<link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><link rel="manifest" href="/static/manifest.json">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Harvest">
-<style>body{{font:16px system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1rem}}
+""" + ICON_TAGS.replace("{", "{{").replace("}", "}}") + """<style>body{{font:16px system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1rem}}
 input,button{{font:inherit;padding:.5rem;width:100%;box-sizing:border-box;margin-top:.5rem}}
 .pwrow{{display:flex;gap:.5rem;align-items:stretch}}.pwrow input{{flex:1}}
 .pwrow button{{width:auto;min-width:3.5rem;min-height:2.75rem}}

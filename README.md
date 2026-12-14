@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/harvest-banner-1280x640.jpg" alt="Harvest: an AI agent that finds anything in two years of my own Claude and ChatGPT conversations" width="100%">
+</p>
+
 # Harvest
 
 **Harvest is built on an agentic loop, probabilistic programming and semantic engineering, with self-learning and

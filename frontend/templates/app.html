@@ -5,11 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Harvest</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='harvest.css') }}">
-<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Harvest">
+{% include "_icons.html" %}
 </head>
 <body class="home" data-demo="{{ '1' if demo else '' }}">
 <main>
