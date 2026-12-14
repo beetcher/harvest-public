@@ -1,0 +1,18 @@
+# Harvest runtime dependencies.
+# Pinned in the cloud draft on 2026-11-29 to versions that installed and passed
+# the tests there. sqlite-vec, sentence-transformers and torch match the
+# mychatarchive venv on the Mac, so query embeddings match the stored ones.
+anthropic==2.14.0
+mcp==1.30.0            # plan decision: stay below 2 (FastMCP import)
+python-dotenv==1.2.4
+flask==3.1.3           # step 11 web page only
+sqlite-vec==0.1.9        # matches the mychatarchive venv
+sentence-transformers==6.2.0  # matches the mychatarchive venv
+torch==2.15.0            # matches the mychatarchive venv
+python-docx==1.2.0       # order 021: Word files (the version in the cloud draft)
+reportlab==5.0.1         # order 021: PDF files (the version in the cloud draft)
+
+# Optional, round two. Not installed in the cloud draft; install on the Mac only
+# if you use them (see NOTES.md, round two checklist). Pin after they work.
+# openai               # stretch 12B: the gpt-mini model
+# claude-agent-sdk     # stretch 12C: harness/agent_sdk.py

@@ -1,0 +1,39 @@
+# Harvest chunking recipe B (order 013), the default. Changing any [chunk] value here means giving the recipe a new
+# name: two recipes live side by side in harvest-derived.db, each with its own chunks and vectors.
+# What changed from exchange-v0: 170 words a chunk (was 250), overlap in proportion (27, was 40), and a token cap so
+# no chunk is longer than the model reads (code and URLs make many tokens per word).
+name = "exchange-v1"
+
+[import]
+# The one folder export zips are read from: the intake inbox (order 009). HARVEST_ZIP_DIR overrides it.
+# A relative path is from the repo root.
+zip_folder = "data/inbox"
+
+[chunk]
+unit = "exchange"                  # Todd's message(s) plus the reply up to his next message
+streams = ["exchange", "mine"]     # exchange: his words and the reply together; mine: his words alone
+max_words = 170
+overlap_words = 27                 # 40 x 170 / 250
+max_tokens = 512                   # the model's limit, [CLS] and [SEP] counted; cut by token count above it
+min_words = 8                      # filler: user + reply words under this, with no artifact
+include_thinking = false
+include_context = false
+include_tool = false
+include_filler = false
+
+[embed]
+model = "BAAI/bge-base-en-v1.5"    # its tokenizer also counts tokens for max_tokens
+query_prefix = "Represent this sentence for searching relevant passages: "
+device = "auto"                    # mps when available, else cpu
+batch_size = 64
+dim = 768                          # used only for the disk estimate before embedding
+
+[intake]
+# Order 009: python -m harvest_db.intake. Not part of the chunk values, so the recipe name stays.
+downloads = "~/Downloads"                               # HARVEST_DOWNLOADS
+inbox = "data/inbox"                                    # HARVEST_INTAKE_INBOX; relative = from the repo root
+drive_root = "~/Library/CloudStorage/GoogleDrive-*/My Drive"   # HARVEST_DRIVE_ROOT; must match one account
+drive_folder = "AI Session History"                     # under drive_root; each platform gets a subfolder
+ledger = "~/.harvest/intake.json"                       # HARVEST_INTAKE_LEDGER
+watch_seconds = 60
+spare_gb = 1                                            # free space to keep on top of the zip's own size

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harvest</title>
+<style>
+  :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --card:#fff; --line:#e3e2dc; --accent:#3a6b35; --err:#9b2c2c; --errbg:#fbeaea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --fg:#ecebe6; --muted:#9a9993; --card:#201f1d; --line:#34332f; --accent:#8fbf7f; --err:#f2a3a3; --errbg:#3a2222; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; min-height: 100%; display:flex; flex-direction:column; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size: 20px; margin: 0 auto 0 0; letter-spacing: .2px; }
+  label.sel { display:flex; flex-direction:column; font-size:11px; color:var(--muted); gap:2px; }
+  select, button, textarea { font: inherit; color: inherit; background: var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); min-width: 72px; }
+  .warn { color: var(--muted); font-size: 13px; margin: 8px 0 16px; }
+  #log { display:flex; flex-direction:column; gap:12px; margin-bottom: 16px; flex:1; }
+  .empty { color: var(--muted); text-align:center; margin-top: 15vh; }
+  .empty p { margin: 4px 0; }
+  .msg { background: var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .you { align-self:flex-end; max-width: 85%; }
+  .err { border-color: var(--err); background: var(--errbg); color: var(--err); }
+  .thinking { color: var(--muted); }
+  .thinking::after { content: '…'; animation: dots 1.2s steps(3, end) infinite; display:inline-block; width:1em; overflow:hidden; vertical-align:bottom; }
+  @keyframes dots { from { width: 0; } to { width: 1em; } }
+  .src { margin: 8px 0 0; padding: 0 0 0 18px; color: var(--muted); font-size: 13px; }
+  .src li { margin: 2px 0; }
+  .tag { font-size: 11px; border:1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  form { display:flex; gap:8px; position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+  textarea { flex:1; min-height: 48px; max-height: 40vh; resize: vertical; }
+  .hint { color: var(--muted); font-size: 12px; margin: -4px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Harvest</h1>
+    <label class="sel">Model
+      <select id="model" aria-label="Model">
+        {% for m in models %}<option value="{{ m }}" {% if m == default_model %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="sel">Prompt
+      <select id="prompt" aria-label="System prompt">
+        {% for p in prompts %}<option value="{{ p }}" {% if p == default_prompt %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </label>
+    <button id="new" type="button" title="Start a new conversation">New</button>
+  </header>
+  <p class="warn">{% if login %}Behind your password.{% else %}No login.{% endif %} Home network only. Start it when you use it, stop it after.</p>
+  <div id="log" aria-live="polite">
+    <div class="empty" id="empty">
+      <p>Ask about anything you've talked through with ChatGPT or Claude.</p>
+      <p>"What did I decide about pricing?" · "Have I talked about a campground idea?"</p>
+    </div>
+  </div>
+  <form id="f">
+    <textarea id="q" placeholder="Ask about your chat history" aria-label="Question"></textarea>
+    <button class="primary" id="ask" type="submit">Ask</button>
+  </form>
+  <p class="hint">Enter sends, Shift+Enter for a new line.</p>
+</main>
+<script>
+const log = document.getElementById('log');
+const q = document.getElementById('q');
+const askBtn = document.getElementById('ask');
+const PLATFORM = {chatgpt: 'ChatGPT', anthropic: 'Claude'};
+
+function bubble(cls, text) {
+  document.getElementById('empty')?.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  const t = document.createElement('div');
+  t.className = 'text';
+  t.textContent = text;
+  d.appendChild(t);
+  log.appendChild(d);
+  d.scrollIntoView({behavior: 'smooth', block: 'end'});
+  return d;
+}
+
+function sources(list) {
+  const ul = document.createElement('ul');
+  ul.className = 'src';
+  for (const s of list) {
+    const li = document.createElement('li');
+    li.textContent = `${s.title} (${s.date || 'no date'})`;
+    if (s.platform) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = PLATFORM[s.platform] || s.platform;
+      li.appendChild(tag);
+    }
+    ul.appendChild(li);
+  }
+  return ul;
+}
+
+async function ask(question) {
+  bubble('you', question);
+  const wait = bubble('bot thinking', 'Searching your archive');
+  askBtn.disabled = true; q.disabled = true;
+  try {
+    const r = await fetch('/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question, model: document.getElementById('model').value,
+                            prompt: document.getElementById('prompt').value})});
+    let j;
+    try { j = await r.json(); } catch { j = {error: `The server answered ${r.status} without JSON.`}; }
+    wait.remove();
+    if (!r.ok || j.error) { bubble('err', j.error || `Error ${r.status}`); return; }
+    const d = bubble('bot', j.answer);
+    if (j.sources && j.sources.length) d.appendChild(sources(j.sources));
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = `${j.model} · ${j.prompt} · ${j.model_calls} calls · ${j.tokens} tokens`;
+    d.appendChild(m);
+  } catch (err) {
+    wait.remove();
+    bubble('err', "Couldn't reach Harvest. Is web.py still running? (" + err + ')');
+  } finally {
+    askBtn.disabled = false; q.disabled = false; q.focus();
+  }
+}
+
+document.getElementById('f').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const question = q.value.trim();
+  if (!question || askBtn.disabled) return;
+  q.value = '';
+  ask(question);
+});
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    document.getElementById('f').requestSubmit();
+  }
+});
+document.getElementById('new').addEventListener('click', async () => {
+  await fetch('/new', {method: 'POST'});
+  log.innerHTML = '';
+  q.focus();
+});
+q.focus();
+</script>
+</body>
+</html>

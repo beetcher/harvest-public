@@ -1,0 +1,335 @@
+/* Harvest: design tokens first, so the palette can change in one place (palette not chosen yet). */
+/* Palette: Field (warm paper, green), chosen by Todd. Colour tokens live here and nowhere else.
+   Dark follows the system setting. */
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --ink: #1f2421; --muted: #6a716c; --line: #e6e4dd;
+  --accent: #3f7a4a; --accent-ink: #ffffff; --shadow: 0 1px 2px rgba(20,30,20,.06), 0 8px 28px rgba(20,30,20,.08);
+  --err: #a33a3a; --strong: #2f8a4a; --good: #b7861a; --possible: #c4622d; --radius: 28px; --ease: cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151816; --surface: #1d211e; --ink: #ecefe9; --muted: #96a09a; --line: #2c322e;
+          --accent: #7fbf8a; --accent-ink: #12200f; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 28px rgba(0,0,0,.35);
+          --err: #f0a0a0; --strong: #7fcf93; --good: #e3b84f; --possible: #ee9b6a; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink);
+       font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 34vh 20px 40px; transition: padding-top .6s var(--ease); }
+body.active main { padding-top: 24px; padding-bottom: 150px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; }
+body.active .head { padding-right: 48px; }   /* room for the ? in the corner */
+.quiet { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer;
+         padding: 4px 8px; border-radius: 8px; }
+.quiet:hover { background: var(--surface); color: var(--ink); }
+.quiet[hidden] { display: none; }
+.quiet:focus-visible { outline: 2px solid var(--accent); }
+#dock { margin-top: 0; }
+body.active #dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 28px 20px 10px;
+                    background: linear-gradient(to bottom, transparent, var(--bg) 38%); }
+body.active #ask, body.active #dock .foot { max-width: 760px; margin-left: auto; margin-right: auto; }
+body.active #dock .foot { margin-top: 8px; margin-bottom: 0; }
+#dock .foot { margin: 48px 0 0; }
+.brand { margin: 0 0 22px; text-align: center; flex: 1; font-weight: 600; letter-spacing: -.02em; font-size: 54px;
+         transition: font-size .6s var(--ease), margin .6s var(--ease); }
+body.active .brand { font-size: 22px; margin-bottom: 14px; text-align: left; }
+
+#ask { position: relative; display: flex; align-items: center; background: var(--surface);
+       border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+       padding: 6px 6px 6px 22px; transition: box-shadow .2s, border-color .2s; overflow: hidden; }
+#ask:focus-within { border-color: var(--accent); }
+#q { flex: 1; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 18px;
+     padding: 12px 0; min-width: 0; }
+#q::placeholder { color: var(--muted); }
+#go { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+      display: grid; place-items: center; cursor: pointer; transition: transform .15s, opacity .2s; }
+#go:hover { transform: scale(1.05); }
+#go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#q:focus-visible { outline: none; }  /* the pill shows focus instead */
+.bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; opacity: 0; transition: opacity .2s;
+       background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%;
+       background-repeat: no-repeat; }
+body.busy .bar { opacity: 1; animation: slide 1.2s linear infinite; }
+@keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+#thread { display: grid; gap: 26px; }
+.turn { display: grid; gap: 14px; scroll-margin-top: 16px; }
+.you { justify-self: end; max-width: 85%; background: var(--accent); color: var(--accent-ink); border-radius: 20px 20px 6px 20px;
+       padding: 10px 16px; animation: rise .35s var(--ease) both; overflow-wrap: anywhere; }
+.status { min-height: 1.5em; margin: 0 4px; color: var(--muted); font-size: 15px; }
+.status.err { color: var(--err); }
+.status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+               margin-right: 8px; animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(.55); opacity: .5; } }
+.status .line { animation: fade .3s var(--ease); }
+@keyframes fade { from { opacity: 0; transform: translateY(3px); } }
+.status:empty { display: none; }
+.results { display: grid; gap: 12px; }
+.card { --tone: var(--muted); position: relative; background: var(--surface); border: 1px solid var(--line);
+        border-radius: 16px; padding: 16px 18px 14px 22px; box-shadow: var(--shadow); overflow: hidden;
+        animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--tone); }
+.card.strong { --tone: var(--strong); } .card.good { --tone: var(--good); } .card.possible { --tone: var(--possible); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.card .top { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+.card h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.badge { flex: none; font-size: 12px; font-weight: 600; color: var(--tone); border: 1px solid var(--tone);
+         border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
+.card .meta { color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+.card p { margin: 0; color: var(--ink); opacity: .86; font-size: 15px; }
+.card .more { margin-top: 10px; display: flex; justify-content: flex-end; }
+.card button.details { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 14px;
+                       cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+.card button.details:hover { background: var(--bg); }
+.card button.details:focus-visible { outline: 2px solid var(--accent); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 10px 0 0; padding-top: 10px;
+         border-top: 1px solid var(--line); font-size: 14px; }
+.facts[hidden] { display: none; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; word-break: break-all; }
+.facts dd.unk { color: var(--muted); font-style: italic; }
+.note { color: var(--muted); }
+.foot { text-align: center; color: var(--muted); font-size: 12px; }
+/* Example questions (static demo only) */
+.examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 18px 0 0; }
+.examples button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px;
+                   padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: border-color .2s, color .2s; }
+.examples button:hover { border-color: var(--accent); color: var(--accent); }
+.examples button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.active .examples { display: none; }
+/* Help: a ? in the corner and a pop-up. */
+#helpbtn { position: fixed; top: 14px; right: 16px; z-index: 5; width: 38px; height: 38px; border-radius: 50%;
+           border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer;
+           display: grid; place-items: center; box-shadow: var(--shadow); transition: color .2s, transform .15s; }
+#helpbtn:hover { color: var(--accent); transform: scale(1.06); }
+#helpbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scrim { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px;
+         background: rgba(15,20,17,.45); backdrop-filter: blur(3px); opacity: 0; transition: opacity .25s; }
+.scrim[hidden] { display: none; }
+.scrim.open { opacity: 1; }
+.sheet { width: min(620px, 100%); max-height: min(80vh, 720px); overflow: auto; background: var(--surface);
+         border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.3);
+         padding: 8px 26px 22px; transform: translateY(10px) scale(.98); transition: transform .3s var(--ease); outline: none; }
+.scrim.open .sheet { transform: none; }
+.sheet header { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center;
+                justify-content: space-between; padding: 16px 0 10px; }
+.sheet h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.sheet h3 { margin: 20px 0 4px; font-size: 15px; color: var(--accent); }
+.sheet p, .sheet li { margin: 0 0 8px; font-size: 15px; opacity: .92; }
+.sheet ul { margin: 0 0 8px; padding-left: 20px; }
+/* The trace: a quiet icon in the corner and a console drawer. */
+#egg { position: fixed; right: 14px; bottom: 14px; z-index: 5; width: 34px; height: 34px; border: 0; border-radius: 50%;
+       background: transparent; color: var(--muted); opacity: .35; cursor: pointer; display: grid; place-items: center;
+       transition: opacity .2s, background .2s; }
+#egg:hover, #egg:focus-visible { opacity: .95; background: var(--surface); }
+#egg:focus-visible { outline: 2px solid var(--accent); }
+#trace { --con: #0f1311; --con-ink: #d7ded8; position: fixed; top: 0; right: 0; bottom: 0; z-index: 10;
+         width: min(620px, 100vw); display: flex; flex-direction: column; background: var(--con); color: var(--con-ink);
+         box-shadow: -12px 0 40px rgba(0,0,0,.25); transform: translateX(104%); transition: transform .35s var(--ease); }
+#trace[hidden] { display: flex; visibility: hidden; }
+#trace.open { transform: none; visibility: visible; }
+#trace header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #232a25; }
+#trace header strong { margin-right: auto; font-weight: 600; }
+#trace select { background: #181e1a; color: inherit; border: 1px solid #2a332d; border-radius: 8px; padding: 5px 8px;
+                font: inherit; font-size: 13px; max-width: 60%; }
+#trace .quiet { color: #93a198; } #trace .quiet:hover { background: #1b221d; color: #fff; }
+#tchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #232a25; }
+.chip { border: 1px solid #2f3a33; background: transparent; color: #93a198; font: inherit; font-size: 13px;
+        padding: 3px 12px; border-radius: 999px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#tout { flex: 1; margin: 0; padding: 14px; overflow: auto; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap; word-break: break-word; }
+#tout .t-DECISION { color: #e6c35c; } #tout .t-GUARD { color: #f08a8a; } #tout .t-TOKENS { color: #6cc4d8; }
+#tout .t-SAYS, #tout .t-THINKS { color: #8fd49a; } #tout .t-DATA, #tout .t-FULL, #tout .t-SERVER { color: #8a958e; }
+#tout .empty { color: #7a867f; font-style: italic; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* typed help and refusals */
+.bubble { background: var(--surface); border: 1px solid var(--line); border-radius: 20px 20px 20px 6px; padding: 14px 18px; max-width: 92%; }
+.bubble h3 { margin: 0 0 6px; font-size: 16px; }
+.bubble p { margin: 0 0 8px; }
+.bubble ul { margin: 0 0 8px; padding-left: 20px; }
+.bubble .actions { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.linkbtn:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+/* Order 019: result actions and the model dropdown */
+.card .more { flex-wrap: wrap; gap: 6px; align-items: center; }
+.card button.action { border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px;
+  padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.card button.action:hover { border-color: var(--accent); color: var(--accent); }
+.card button.action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actionview { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.actionview .viewhead { display: flex; justify-content: space-between; align-items: baseline; }
+.actionview h3 { margin: 0 0 6px; font-size: 15px; }
+.actionview pre.raw { white-space: pre-wrap; word-break: break-word; font-size: 13px; background: var(--bg);
+  padding: 8px; border-radius: 6px; max-height: 60vh; overflow: auto; }
+.actionview .msghead { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.actionview .choices, .actionview .pager { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
+.actionview .unk { color: var(--muted); }
+.modelpick { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.modelpick select { font: inherit; }
+.modelpick input { font: inherit; width: 8em; }
+.modelpick { flex-wrap: wrap; }
+
+/* Order 020: the steering grid */
+.grid { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line, #ccc); border-radius: 10px; }
+.grid h3 { margin: 0 0 .5rem; }
+.spendstrip { display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: .9em; margin-bottom: .5rem; }
+.gridgroup { border: 0; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.gridgroup legend { font-weight: 600; text-transform: capitalize; margin-bottom: .25rem; }
+.tick { white-space: nowrap; }
+.gridgo { margin-top: .5rem; }
+.approve { margin-top: .5rem; }
+.approve button { margin-right: .5rem; }
+/* Order 021: the answer above the cards */
+.answerbox { display: grid; gap: 8px; }
+.answerbox .answer.unsettled { border-style: dashed; }
+.answerbox .sources { margin: 0 0 8px; padding-left: 20px; }
+/* Order 022: Hard Search */
+.hardsearch { margin: .75rem 0; padding: .75rem 1rem; border: 1px solid var(--line, #ccc); border-radius: 10px; }
+.hardsearch h3 { margin: .5rem 0; }
+.hardsearch h4 { margin: .75rem 0 .25rem; }
+.hardsearch input.limit { width: 6em; margin: 0 .25rem; }
+.hardsearch .hsnext button { display: block; margin: .25rem 0; text-align: left; }
+.hslines { margin: 0; padding-left: 20px; }
+.hslines li { margin: .4rem 0; }
+.hslines p { margin: .2rem 0 0; }
+.action.pick[aria-pressed="true"] { font-weight: 600; }
+
+/* Order 023: writing a card's result out */
+.writeout { margin-top: .5rem; }
+.writeout .tick { margin-right: .75rem; }
+
+/* Order 029: the answer's "source" links. (Its two-column layout is replaced by order 034's three panels, below.) */
+.answercol, .cardcol { display: grid; gap: 12px; min-width: 0; }
+.answer .source { display: inline-flex; gap: 4px; align-items: baseline; margin: 0 2px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; line-height: 1.6; text-decoration: none; white-space: nowrap; vertical-align: baseline;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border: 1px solid transparent; }
+.answer .source:hover { border-color: var(--accent); }
+.answer .source:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.answer .source .word { font-weight: 600; }
+.answer .source .plat::before, .answer .source .flag::before { content: "· "; }
+.answer .source.outside { background: transparent; color: var(--err); border: 1px dashed var(--err); }
+.answer .sources .plat { font-size: 12px; font-weight: 600; color: var(--muted); }
+/* Order 034: three panels on one screen: steering (the grid), summary (the answer), cards (Hard Search, then the
+   cards). On a wide window the row is as tall as the screen between your question and the search box (harvest.js
+   fitPanels sets its height), and each panel's body scrolls on its own. Expand makes one panel take over the window.
+   Builder's choices, open for Todd: the order (steering, summary, cards, as he named them), the widths (0.8 : 1 : 1.2),
+   the 1100px breakpoint, Hard Search at the top of the cards panel, and a series of panels below 1100px. */
+.results.panels { gap: 14px; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.panelhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--line); }
+.panelhead h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.panelhead .count { font-weight: 400; }
+.panel button.expand { flex: none; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit;
+  font-size: 13px; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
+.panel button.expand:hover { border-color: var(--accent); color: var(--accent); }
+.panel button.expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panelbody { display: grid; gap: 12px; align-content: start; grid-auto-rows: max-content; min-height: 0; padding: 12px; }
+.panelbody:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.panel .bubble { max-width: none; }
+.panel .grid, .panel .hardsearch { margin: 0; }
+.panel .tick { white-space: normal; }
+.card.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel.expanded { position: fixed; inset: 12px; z-index: 4; box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+.panel.expanded .panelhead { padding-right: 60px; }    /* room for the ? in the corner */
+.panel.expanded .panelbody { flex: 1; overflow: auto; overscroll-behavior: contain; }
+body.expanded { overflow: hidden; }
+@media (min-width: 1100px) {
+  body.wide.active main { max-width: 1600px; }
+  .results.panels { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  .results.panels .panelbody { flex: 1; overflow: auto; overscroll-behavior: contain; }
+}
+/* Order 031: a window narrower than the panels (a phone) shows the turn as a series of panels, one under the
+   other (order 034: steering, summary, cards). Each is a full-width
+   panel of the same shape as a card. Todd left the detail to the builder ("who cares. Series of panels."); this,
+   stacked rather than swiped, is the builder's choice, open for him. Wide windows are order 034's three panels. */
+@media (max-width: 1099.98px) {
+  .results.panels, .answercol, .cardcol { gap: 14px; }
+  .answerbox .bubble, .results > .bubble { max-width: none; }
+  .answerbox .bubble, .hardsearch, .grid { background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); margin: 0; padding: 14px 16px; }
+  .card .bubble { max-width: none; border-radius: 12px; }
+}
+@media (max-width: 600px) {
+  body.active main { padding-left: 10px; padding-right: 10px; }
+  .card { padding: 14px 14px 12px 18px; }
+}
+/* The source page: one raw message, or a whole session. */
+body.sourcepage main { padding-top: 24px; }
+body.sourcepage h1 { font-size: 22px; margin: 8px 0 2px; letter-spacing: -.01em; }
+body.sourcepage .meta { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+body.sourcepage .platform { font-weight: 600; color: var(--accent); }
+body.sourcepage .msghead { color: var(--muted); font-size: 12px; margin-top: 12px; }
+body.sourcepage pre.raw { white-space: pre-wrap; word-break: break-word; font-size: 14px; background: var(--surface);
+  border: 1px solid var(--line); padding: 10px 12px; border-radius: 8px; }
+body.sourcepage .pager { display: flex; gap: 16px; margin: 16px 0; }
+body.sourcepage .foot { text-align: left; }
+
+/* Order 028: research */
+.head #researchbtn { margin-left: 8px; }
+.sheet.wide { width: min(760px, 100%); max-height: min(88vh, 900px); }
+#research label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+#research textarea, #research input[type=number], #research input[type=text] {
+  width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; }
+#research input[type=number] { width: 9em; }
+#research button:not(.quiet) { margin-top: 12px; border: 0; border-radius: 10px; background: var(--accent);
+  color: var(--accent-ink); font: inherit; font-size: 15px; padding: 8px 14px; cursor: pointer; }
+#research button:not(.quiet)[disabled] { opacity: .5; cursor: default; }
+#research .rnote, #research .misses { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+#research .depth { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0 0;
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+#research .depth input { margin-top: 5px; }
+#research .depth .misses { grid-column: 2; }
+#research .err { color: var(--err); font-size: 14px; margin: 8px 0 0; }
+#research .items { margin: 12px 0 0; padding-left: 22px; }
+#research .items li { margin: 0 0 10px; }
+#research .items .who { font-size: 12px; font-weight: 600; border: 1px solid var(--accent); color: var(--accent);
+  border-radius: 999px; padding: 0 7px; margin-right: 6px; }
+#research .items .where { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#research .items q { display: block; font-size: 14px; opacity: .85; margin-top: 2px; }
+#research .ticks label { display: inline-block; margin: 6px 12px 0 0; color: var(--ink); font-size: 14px; }
+#research progress { width: 100%; margin-top: 8px; }
+
+/* Order 035: artifacts. The sheet's list scrolls inside the sheet; each row downloads, opens or says why it can't. */
+#artifacts label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+#artifacts .arow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#artifacts input[type=search] { flex: 1 1 16em; min-width: 0; font: inherit; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: inherit; }
+#artifacts #ago { border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); padding: 8px 14px;
+  font: inherit; cursor: pointer; }
+#artifacts .rnote { color: var(--muted); font-size: 13px; margin: 10px 0 6px; }
+#artifacts .alist { list-style: none; padding: 0; margin: 0; }
+#artifacts .alist li { border-top: 1px solid var(--line); padding: 10px 2px; margin: 0; }
+#artifacts .aname { font-weight: 600; overflow-wrap: anywhere; }
+#artifacts .ameta, #artifacts .achat, #artifacts .why { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#artifacts .adoes { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; font-size: 14px; }
+#artifacts .adoes button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer;
+  text-decoration: underline; }
+#artifacts .atext { max-height: 50vh; overflow: auto; white-space: pre-wrap; font-size: 13px; margin: 8px 0 0;
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+#artifacts .err { color: var(--err); font-size: 14px; }
+#artifacts #amore { margin: 10px 0 4px; }
+
+/* Order 036: a source's ids, out of the way under the chat's title, date and platform */
+details.ids { display: inline; font-size: 0.8em; opacity: 0.7; }
+details.ids summary { display: inline; cursor: pointer; list-style: none; }
+details.ids summary::-webkit-details-marker { display: none; }
+details.ids[open] .idtext { margin-left: 0.4em; word-break: break-all; }
+.note.skill { font-weight: 600; }
+.note.cut { color: var(--warn, #a15c00); }
+
+/* Order 037: the skill improvement hook: proposals under a run, and the Skills sheet. */
+.skillideas { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+.skillprop { margin: .5rem 0 .75rem; }
+.skillprop h4 { margin: .25rem 0; }
+.skillprop pre.raw, #skillsbody pre.raw { white-space: pre-wrap; word-break: break-word; font-size: 13px;
+  background: var(--bg); padding: .5rem; border-radius: 6px; max-height: 16rem; overflow: auto; }
+.skillprop .actions button { margin-right: .5rem; }
+.skillremark textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.skillremark button { margin-top: .25rem; }
+.skillprop .msghead, #skillsbody .msghead { color: var(--muted); font-size: 12px; margin-top: 8px; }

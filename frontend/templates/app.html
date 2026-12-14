@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harvest</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='harvest.css') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Harvest">
+</head>
+<body class="home" data-demo="{{ '1' if demo else '' }}">
+<main>
+  <div class="head">
+    <h1 class="brand">Harvest</h1>
+    <button id="new" type="button" class="quiet" hidden>New search</button>
+    {% if not static_site %}<span class="headbtns"><button id="artbtn" type="button" class="quiet" aria-haspopup="dialog">Artifacts</button>
+    <button id="researchbtn" type="button" class="quiet" aria-haspopup="dialog">Research</button>
+    <button id="skillsbtn" type="button" class="quiet" aria-haspopup="dialog">Skills</button></span>{% endif %}
+  </div>
+  <div id="thread" aria-label="Conversation"></div>
+  <div id="dock">
+    <form id="ask" autocomplete="off">
+      <input id="q" type="text" placeholder="Ask about your past chats" aria-label="Ask about your past chats"
+             autofocus spellcheck="true" autocorrect="on">
+      <button id="go" type="submit" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+    </form>
+    <div class="modelpick"><label for="model">Model</label>
+      <select id="model" aria-label="Model">{% for m in models %}<option value="{{ m.id }}"{% if m.id == model %} selected{% endif %}>{{ m.name }} ({{ m.id }}): {{ m.price }}</option>{% endfor %}</select></div>
+    {% if not static_site %}<div class="modelpick"><label for="alimit">Answer length limit</label>
+      <input id="alimit" type="number" min="1" step="1"> <span id="alimitnote"></span></div>
+    {% endif %}<p class="foot">{% if static_site %}Demo: recorded answers on a made-up archive.{% elif demo %}Demo: made-up library, no real model.{% elif lan %}Open to your home network, behind your password. Use only on a network you trust.{% elif login %}This Mac only, behind your password.{% else %}This Mac only. No login.{% endif %}</p>
+  </div>
+</main>
+
+<button id="helpbtn" type="button" aria-label="Help" aria-haspopup="dialog" title="Help">
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
+       stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/>
+    <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.8"/><path d="M12 17.2h.01"/></svg>
+</button>
+<div id="help" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helptitle" tabindex="-1">
+    <header><h2 id="helptitle">How Harvest works</h2>
+      <button id="helpclose" type="button" class="quiet" aria-label="Close help">Close</button></header>
+    <div id="helpbody"></div>
+  </div>
+</div>
+<button id="egg" type="button" aria-label="Open the trace (Ctrl+`)" title="Trace">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 21V8"/><path d="M12 8c-2.5-.2-4-1.8-4-4 2.5.2 4 1.8 4 4Zm0 0c2.5-.2 4-1.8 4-4-2.5.2-4 1.8-4 4Z"/>
+    <path d="M12 14c-2.5-.2-4-1.8-4-4 2.5.2 4 1.8 4 4Zm0 0c2.5-.2 4-1.8 4-4-2.5.2-4 1.8-4 4Z"/>
+    <path d="M12 20c-2.5-.2-4-1.8-4-4 2.5.2 4 1.8 4 4Zm0 0c2.5-.2 4-1.8 4-4-2.5.2-4 1.8-4 4Z"/></svg>
+</button>
+<aside id="trace" role="dialog" aria-label="Trace" aria-hidden="true" hidden>
+  <header>
+    <strong>Trace</strong>
+    <select id="tsource" aria-label="What to show"><option value="live">Live (this conversation)</option></select>
+    <button id="tclose" type="button" class="quiet" aria-label="Close the trace">Close</button>
+  </header>
+  <div id="tchips" role="group" aria-label="What to show"></div>
+  <pre id="tout" tabindex="0"></pre>
+</aside>
+{% if not static_site %}<div id="research" class="scrim" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="rtitle" tabindex="-1">
+    <header><h2 id="rtitle">Research the whole library</h2>
+      <button id="rclose" type="button" class="quiet" aria-label="Close research">Close</button></header>
+    <form id="rform" autocomplete="off">
+      <label for="rq">What to look for</label>
+      <textarea id="rq" rows="2" placeholder="Product ideas I have had"></textarea>
+      <label for="rn">Chats the meaning search picks</label>
+      <input id="rn" type="number" min="1" step="1" value="{{ research_meaning_n }}">
+      <button id="rest" type="submit">Show the estimates</button>
+      <p class="rnote">Uses the model picked under the search box. Nothing is called until you approve.</p>
+    </form>
+    <div id="rchoice" hidden></div>
+    <div id="rrun" hidden></div>
+    <details id="rpast"><summary>Earlier research</summary><div id="rlist"></div></details>
+  </div>
+</div>
+<div id="skills" class="scrim" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="stitle" tabindex="-1">
+    <header><h2 id="stitle">Skills</h2>
+      <button id="skillsclose" type="button" class="quiet" aria-label="Close skills">Close</button></header>
+    <div id="skillsbody"></div>
+  </div>
+</div>
+<div id="artifacts" class="scrim" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="atitle" tabindex="-1">
+    <header><h2 id="atitle">Artifacts</h2>
+      <button id="aclose" type="button" class="quiet" aria-label="Close artifacts">Close</button></header>
+    <form id="aform" autocomplete="off" role="search">
+      <label for="aq">Find an artifact by its name, or by what the chat around it was about</label>
+      <div class="arow"><input id="aq" type="search" placeholder="A file name, or a subject" spellcheck="true">
+        <button id="ago" type="submit">Search</button>
+        <button id="aall" type="button" class="quiet">Show all</button></div>
+    </form>
+    <p id="acount" class="rnote" aria-live="polite"></p>
+    <ul id="alist" class="alist" aria-label="Artifacts"></ul>
+    <button id="amore" type="button" class="quiet" hidden>Show more</button>
+  </div>
+</div>
+{% endif %}<script id="actions" type="application/json">{{ actions|tojson }}</script>
+{% if static_site %}<script src="{{ url_for('static', filename='static-api.js') }}"></script>
+{% endif %}{% if not static_site %}<script src="{{ url_for('static', filename='skills.js') }}"></script>
+{% endif %}<script src="{{ url_for('static', filename='harvest.js') }}"></script>
+{% if not static_site %}<script src="{{ url_for('static', filename='research.js') }}"></script>
+<script src="{{ url_for('static', filename='artifacts.js') }}"></script>{% endif %}
+</body>
+</html>

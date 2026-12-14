@@ -1,0 +1,24 @@
+.venv/
+.env
+runs/*
+!runs/.gitkeep
+data/*.db
+data/*.db-*
+__pycache__/
+*.pyc
+.pytest_cache/
+# Round two: Harvest's own working files (never the archive itself)
+data/*.json
+data/handoff/
+data/sweep_reports/
+inbox/
+sample_inbox/
+
+# Built static demo site (scripts/build_static_demo.py)
+dist/
+
+# Order 004: the summarizer run log (counts only), and any other JSON-lines working file
+data/*.jsonl
+
+# Order 006: review files quote chat text, so they never enter git
+data/review/

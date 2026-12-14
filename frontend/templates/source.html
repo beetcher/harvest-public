@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Harvest: source</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='harvest.css') }}">
+</head>
+<body class="sourcepage">
+<main>
+  <p class="foot">Harvest · a source, exactly as the library holds it. Close this tab to go back to the answer.</p>
+  {% if v.label %}<h1>{{ v.title }}</h1>
+  <p class="meta"><span class="platform">{{ v.label }}</span> · session {{ v.session_id }}{% if v.message_id %} · message {{ v.message_id }}{% endif %}</p>{% endif %}
+  {% if v.error %}<p class="status err">{{ v.error }}</p>{% endif %}
+  {% for m in v.messages or [] %}
+  <div class="msghead">{{ [m.who or m.role, m.created_at, 'message ' ~ m.message_id] | select | join(' · ') }}{% if not m.on_main_path %} · off the final path{% endif %}</div>
+  <pre class="raw">{{ m.text if m.text is not none else '' }}</pre>
+  {% endfor %}
+  {% if v.pages and v.pages > 1 %}<nav class="pager">
+    {% if v.page > 1 %}<a href="?page={{ v.page - 1 }}">Previous</a>{% endif %}
+    <span>Page {{ v.page }} of {{ v.pages }} ({{ v.total }} messages)</span>
+    {% if v.page < v.pages %}<a href="?page={{ v.page + 1 }}">Next</a>{% endif %}
+  </nav>{% endif %}
+  {% if v.message_id and v.whole %}<p><a href="{{ v.whole }}">The whole session</a></p>{% endif %}
+</main>
+</body>
+</html>

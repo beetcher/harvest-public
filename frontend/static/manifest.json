@@ -1,0 +1,9 @@
+{
+  "name": "Harvest",
+  "short_name": "Harvest",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#2e5e3e",
+  "theme_color": "#2e5e3e",
+  "icons": [{"src": "/static/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]
+}

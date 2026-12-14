@@ -1,0 +1,35 @@
+# Harvest chunking recipe (order 008). Changing any value here means giving the recipe a new name:
+# two recipes live side by side in data/harvest.db, each with its own chunks and vectors.
+name = "exchange-v0"
+
+[import]
+# The one folder export zips are read from: the intake inbox (order 009). HARVEST_ZIP_DIR overrides it.
+# A relative path is from the repo root.
+zip_folder = "data/inbox"
+
+[chunk]
+unit = "exchange"                  # Todd's message(s) plus the reply up to his next message
+streams = ["exchange", "mine"]     # exchange: his words and the reply together; mine: his words alone
+max_words = 250
+overlap_words = 40
+min_words = 8                      # filler: user + reply words under this, with no artifact
+include_thinking = false
+include_context = false
+include_tool = false
+include_filler = false
+
+[embed]
+model = "BAAI/bge-base-en-v1.5"
+query_prefix = "Represent this sentence for searching relevant passages: "
+device = "auto"                    # mps when available, else cpu
+batch_size = 64
+
+[intake]
+# Order 009: python -m harvest_db.intake. Not part of the chunk values, so the recipe name stays.
+downloads = "~/Downloads"                               # HARVEST_DOWNLOADS
+inbox = "data/inbox"                                    # HARVEST_INTAKE_INBOX; relative = from the repo root
+drive_root = "~/Library/CloudStorage/GoogleDrive-*/My Drive"   # HARVEST_DRIVE_ROOT; must match one account
+drive_folder = "AI Session History"                     # under drive_root; each platform gets a subfolder
+ledger = "~/.harvest/intake.json"                       # HARVEST_INTAKE_LEDGER
+watch_seconds = 60
+spare_gb = 1                                            # free space to keep on top of the zip's own size
